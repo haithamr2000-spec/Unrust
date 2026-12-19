@@ -144,7 +144,8 @@ fun FitnessDashboardScreen(
     notificationsEnabled: Boolean = true,
     hasActiveCustomAlerts: Boolean = true,
     onOpenAlertsDialog: () -> Unit = {},
-    onNavigateToBodyTab: () -> Unit = {}
+    onNavigateToBodyTab: () -> Unit = {},
+    tourRegistry: TourTargetsRegistry? = null
 ) {
     val context = LocalContext.current
     val uiPrefs = remember(context) {
@@ -397,8 +398,11 @@ fun FitnessDashboardScreen(
                 }
 
                 // Three Stat Rings Row
+                // Three Stat Rings Row
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tourTarget(tourRegistry, TourTarget.STATS_RINGS),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     StatRingCard(
@@ -425,7 +429,10 @@ fun FitnessDashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
-
+                Column(
+                    modifier = Modifier.tourTarget(tourRegistry, TourTarget.WINDOWS),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                 // Workout Window Countdown Bars (tap duration pill to edit)
                 WindowStatusCard(
                     title = "Strength Window",
@@ -450,14 +457,16 @@ fun FitnessDashboardScreen(
                         viewModel.triggerHaptic(HapticEvent.TAP)
                         showWindowDurationDialog = true
                     }
-                )
+                )}
 
                 // Workout Presets Card (Collapsible)
                 Card(
                     colors = CardDefaults.cardColors(containerColor = CardDark),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tourTarget(tourRegistry, TourTarget.PRESETS)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -768,6 +777,7 @@ fun FitnessDashboardScreen(
 
                 // Bottom In-App Status Notifications
                 InAppAlertsCard(
+                    modifier = Modifier.tourTarget(tourRegistry, TourTarget.STATUS_ALERTS),
                     profile = currentProfile,
                     nowMs = nowMs,
                     openWindowDurationMs = openWindowDurationMs,
@@ -784,6 +794,7 @@ fun FitnessDashboardScreen(
                         }
                     }
                 )
+
             }
         }
     }

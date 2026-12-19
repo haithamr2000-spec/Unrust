@@ -115,13 +115,12 @@ private const val UI_PREFS_NAME = "unrust_ui_prefs"
 private const val KEY_RECENT_LOG_MINIMIZED = "recent_log_card_minimized"
 
 @Composable
-fun BodyAndHistoryScreen(viewModel: FitnessViewModel) {
+fun BodyAndHistoryScreen(viewModel: FitnessViewModel, tourRegistry: TourTargetsRegistry? = null) {
     val context = LocalContext.current
     val lifecycleOwner = context as? LifecycleOwner
     val uiPrefs = remember(context) {
         context.applicationContext.getSharedPreferences(UI_PREFS_NAME, Context.MODE_PRIVATE)
     }
-
     val profile by viewModel.profile.collectAsState()
     val logs by viewModel.recentLogs.collectAsState()
     val healthState by viewModel.healthState.collectAsState()
@@ -264,61 +263,69 @@ fun BodyAndHistoryScreen(viewModel: FitnessViewModel) {
             }
 
             // 0. Health Connect Sync Card
-            HealthConnectCard(
-                state = healthState,
-                onConnectClick = {
-                    healthPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
-                },
-                onManagePermissionsClick = {
-                    try {
-                        context.startActivity(HealthConnectManager.createManagePermissionsIntent(context))
-                    } catch (_: Exception) {
+            Box(modifier = Modifier.tourTarget(tourRegistry, TourTarget.HEALTH_CONNECT)) {
+                HealthConnectCard(
+                    state = healthState,
+                    onConnectClick = {
+                        healthPermissionLauncher.launch(HealthConnectManager.REQUIRED_PERMISSIONS)
+                    },
+                    onManagePermissionsClick = {
                         try {
-                            context.startActivity(HealthConnectManager.createSettingsIntent())
+                            context.startActivity(
+                                HealthConnectManager.createManagePermissionsIntent(context)
+                            )
                         } catch (_: Exception) {
-                            // Health Connect settings screen not available
+                            try {
+                                context.startActivity(HealthConnectManager.createSettingsIntent())
+                            } catch (_: Exception) {
+                                // Health Connect settings screen not available
+                            }
+                        }
+                    },
+                    onSyncClick = {
+                        viewModel.syncHealthConnect()
+                    },
+                    onAutoSyncToggled = { enabled ->
+                        viewModel.setAutoSyncEnabled(enabled)
+                    },
+                    onAutoSyncIntervalSelected = { minutes ->
+                        viewModel.setAutoSyncInterval(minutes)
+                    },
+                    onAllowBackgroundClick = {
+                        runCatching {
+                            backgroundPermissionLauncher.launch(
+                                setOf(HealthConnectManager.PERMISSION_READ_BACKGROUND)
+                            )
+                        }.onFailure {
+                            try {
+                                context.startActivity(
+                                    HealthConnectManager.createManagePermissionsIntent(context)
+                                )
+                            } catch (_: Exception) {
+                                // Settings intent unavailable
+                            }
+                        }
+                    },
+                    onTestBackgroundSyncClick = {
+                        viewModel.scheduleBackgroundSyncTest()
+                    },
+                    onUpdateClick = {
+                        try {
+                            context.startActivity(HealthConnectManager.createInstallOrUpdateIntent())
+                        } catch (_: ActivityNotFoundException) {
+                            // Play Store not available on device
                         }
                     }
-                },
-                onSyncClick = {
-                    viewModel.syncHealthConnect()
-                },
-                onAutoSyncToggled = { enabled ->
-                    viewModel.setAutoSyncEnabled(enabled)
-                },
-                onAutoSyncIntervalSelected = { minutes ->
-                    viewModel.setAutoSyncInterval(minutes)
-                },
-                onAllowBackgroundClick = {
-                    runCatching {
-                        backgroundPermissionLauncher.launch(
-                            setOf(HealthConnectManager.PERMISSION_READ_BACKGROUND)
-                        )
-                    }.onFailure {
-                        try {
-                            context.startActivity(HealthConnectManager.createManagePermissionsIntent(context))
-                        } catch (_: Exception) {
-                            // Settings intent unavailable
-                        }
-                    }
-                },
-                onTestBackgroundSyncClick = {
-                    viewModel.scheduleBackgroundSyncTest()
-                },
-                onUpdateClick = {
-                    try {
-                        context.startActivity(HealthConnectManager.createInstallOrUpdateIntent())
-                    } catch (_: ActivityNotFoundException) {
-                        // Play Store not available on device
-                    }
-                }
-            )
+                )
+            }
 
             // 1. Calorie Balance Card
             Card(
                 colors = CardDefaults.cardColors(containerColor = CardDark),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tourTarget(tourRegistry, TourTarget.CALORIE_BALANCE)
             ) {
                 val net = currentProfile.netCalories
                 val netColor = when {
@@ -621,7 +628,9 @@ fun BodyAndHistoryScreen(viewModel: FitnessViewModel) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = CardDark),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tourTarget(tourRegistry, TourTarget.BODY_COMP)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -743,7 +752,9 @@ fun BodyAndHistoryScreen(viewModel: FitnessViewModel) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = CardDark),
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tourTarget(tourRegistry, TourTarget.RECENT_LOG)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(

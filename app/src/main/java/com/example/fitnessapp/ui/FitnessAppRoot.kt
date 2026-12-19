@@ -97,12 +97,34 @@ fun FitnessAppRoot(viewModel: FitnessViewModel) {
     var askedOnce by rememberSaveable { mutableStateOf(false) }
     var showAlertsDialog by remember { mutableStateOf(false) }
 
+    val uiPrefs = remember(context) {
+        context.applicationContext.getSharedPreferences("unrust_ui_prefs", Context.MODE_PRIVATE)
+    }
+    val tourRegistry = remember { TourTargetsRegistry() }
+    var showTour by remember { mutableStateOf(!uiPrefs.getBoolean("onboarding_tour_completed", false)) }
+    var tourStepIndex by remember { mutableStateOf(0) }
+
+    fun finishTour() {
+        showTour = false
+        uiPrefs.edit().putBoolean("onboarding_tour_completed", true).apply()
+        viewModel.triggerHaptic(HapticEvent.LOG_WORKOUT)
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         notificationsEnabled = granted
         if (granted) {
             viewModel.refreshTimers()
+        }
+    }
+
+    LaunchedEffect(showTour, tourStepIndex) {
+        if (showTour) {
+            val targetPage = UNRUST_TOUR_STEPS[tourStepIndex].pageIndex
+            if (pagerState.currentPage != targetPage) {
+                pagerState.animateScrollToPage(targetPage)
+            }
         }
     }
 
@@ -149,6 +171,11 @@ fun FitnessAppRoot(viewModel: FitnessViewModel) {
             hapticsEnabled = hapticsEnabled,
             onSetHapticsEnabled = { viewModel.setHapticsEnabled(it) },
             onPreviewHaptic = { viewModel.previewLevelUpHaptic() },
+            onReplayTour = {
+                showAlertsDialog = false
+                tourStepIndex = 0
+                showTour = true
+            },
             onDismiss = { showAlertsDialog = false },
             onUpdatePrefs = { transform ->
                 viewModel.updateNotificationPrefs(transform)
@@ -177,75 +204,98 @@ fun FitnessAppRoot(viewModel: FitnessViewModel) {
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgDark)
-            .navigationBarsPadding()
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) { page ->
-            when (page) {
-                0 -> FitnessDashboardScreen(
-                    viewModel = viewModel,
-                    notificationsEnabled = notificationsEnabled,
-                    hasActiveCustomAlerts = notificationPrefs.anyActive,
-                    onOpenAlertsDialog = { showAlertsDialog = true },
-                    onNavigateToBodyTab = { goToTab(1) }
+                .fillMaxSize()
+                .background(BgDark)
+                .navigationBarsPadding()
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { page ->
+                when (page) {
+                    0 -> FitnessDashboardScreen(
+                        viewModel = viewModel,
+                        notificationsEnabled = notificationsEnabled,
+                        hasActiveCustomAlerts = notificationPrefs.anyActive,
+                        onOpenAlertsDialog = { showAlertsDialog = true },
+                        onNavigateToBodyTab = { goToTab(1) },
+                        tourRegistry = tourRegistry
+                    )
+                    1 -> BodyAndHistoryScreen(viewModel = viewModel, tourRegistry = tourRegistry)
+                    else -> TrendsScreen(viewModel = viewModel, tourRegistry = tourRegistry)
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            NavigationBar(containerColor = NavDark) {
+                NavigationBarItem(
+                    modifier = Modifier.tourTarget(tourRegistry, TourTarget.BOTTOM_NAV),
+                    selected = pagerState.currentPage == 0,
+                    onClick = { goToTab(0) },
+                    icon = { Icon(Icons.Default.FitnessCenter, contentDescription = "Stats") },
+                    label = { Text("Stats") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = StrengthPink,
+                        selectedTextColor = Color.White,
+                        indicatorColor = StrengthPink.copy(alpha = 0.2f),
+                        unselectedIconColor = TextMuted,
+                        unselectedTextColor = TextMuted
+                    )
                 )
-                1 -> BodyAndHistoryScreen(viewModel = viewModel)
-                else -> TrendsScreen(viewModel = viewModel)
+                NavigationBarItem(
+                    selected = pagerState.currentPage == 1,
+                    onClick = { goToTab(1) },
+                    icon = { Icon(Icons.Default.MonitorWeight, contentDescription = "Body & Log") },
+                    label = { Text("Body & Log") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = StrengthPink,
+                        selectedTextColor = Color.White,
+                        indicatorColor = StrengthPink.copy(alpha = 0.2f),
+                        unselectedIconColor = TextMuted,
+                        unselectedTextColor = TextMuted
+                    )
+                )
+                NavigationBarItem(
+                    selected = pagerState.currentPage == 2,
+                    onClick = { goToTab(2) },
+                    icon = { Icon(Icons.Default.BarChart, contentDescription = "Trends") },
+                    label = { Text("Trends") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = StrengthPink,
+                        selectedTextColor = Color.White,
+                        indicatorColor = StrengthPink.copy(alpha = 0.2f),
+                        unselectedIconColor = TextMuted,
+                        unselectedTextColor = TextMuted
+                    )
+                )
             }
         }
 
-        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-
-        NavigationBar(containerColor = NavDark) {
-            NavigationBarItem(
-                selected = pagerState.currentPage == 0,
-                onClick = { goToTab(0) },
-                icon = { Icon(Icons.Default.FitnessCenter, contentDescription = "Stats") },
-                label = { Text("Stats") },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = StrengthPink,
-                    selectedTextColor = Color.White,
-                    indicatorColor = StrengthPink.copy(alpha = 0.2f),
-                    unselectedIconColor = TextMuted,
-                    unselectedTextColor = TextMuted
-                )
-            )
-            NavigationBarItem(
-                selected = pagerState.currentPage == 1,
-                onClick = { goToTab(1) },
-                icon = { Icon(Icons.Default.MonitorWeight, contentDescription = "Body & Log") },
-                label = { Text("Body & Log") },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = StrengthPink,
-                    selectedTextColor = Color.White,
-                    indicatorColor = StrengthPink.copy(alpha = 0.2f),
-                    unselectedIconColor = TextMuted,
-                    unselectedTextColor = TextMuted
-                )
-            )
-            NavigationBarItem(
-                selected = pagerState.currentPage == 2,
-                onClick = { goToTab(2) },
-                icon = { Icon(Icons.Default.BarChart, contentDescription = "Trends") },
-                label = { Text("Trends") },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = StrengthPink,
-                    selectedTextColor = Color.White,
-                    indicatorColor = StrengthPink.copy(alpha = 0.2f),
-                    unselectedIconColor = TextMuted,
-                    unselectedTextColor = TextMuted
-                )
-            )
-        }
+        AppTourOverlay(
+            visible = showTour,
+            stepIndex = tourStepIndex,
+            registry = tourRegistry,
+            onNext = {
+                viewModel.triggerHaptic(HapticEvent.TAP)
+                if (tourStepIndex < UNRUST_TOUR_STEPS.lastIndex) {
+                    tourStepIndex++
+                } else {
+                    finishTour()
+                }
+            },
+            onBack = {
+                viewModel.triggerHaptic(HapticEvent.TAP)
+                if (tourStepIndex > 0) tourStepIndex--
+            },
+            onSkip = { finishTour() }
+        )
     }
 }
 
@@ -256,6 +306,7 @@ private fun AlertsSettingsDialog(
     hapticsEnabled: Boolean,
     onSetHapticsEnabled: (Boolean) -> Unit,
     onPreviewHaptic: () -> Unit,
+    onReplayTour: () -> Unit,
     onDismiss: () -> Unit,
     onUpdatePrefs: ((NotificationPreferences) -> NotificationPreferences) -> Unit,
     onSendTestAlert: () -> Unit,
@@ -484,6 +535,20 @@ private fun AlertsSettingsDialog(
                             uncheckedThumbColor = TextMuted,
                             uncheckedTrackColor = Color.White.copy(alpha = 0.12f)
                         )
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onReplayTour,
+                    border = BorderStroke(1.dp, AccentBlue.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Replay App Tour",
+                        color = AccentBlue,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 

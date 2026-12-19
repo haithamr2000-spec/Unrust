@@ -79,7 +79,7 @@ private val WarnAmber = Color(0xFFFFB74D)
 private val TextMuted = Color(0xFFA59DB8)
 
 @Composable
-fun TrendsScreen(viewModel: FitnessViewModel) {
+fun TrendsScreen(viewModel: FitnessViewModel, tourRegistry: TourTargetsRegistry? = null) {
     val realState by viewModel.trendsState.collectAsState()
     val profile by viewModel.profile.collectAsState()
     var selectedDays by remember { mutableIntStateOf(7) }
@@ -179,7 +179,10 @@ fun TrendsScreen(viewModel: FitnessViewModel) {
                 }
 
                 // Streaks Row
-                StreaksSection(streaks = displayState.streaks)
+                StreaksSection(
+                    streaks = displayState.streaks,
+                    modifier = Modifier.tourTarget(tourRegistry, TourTarget.TRENDS_STREAKS)
+                )
 
                 // Range Switcher
                 Row(
@@ -236,8 +239,11 @@ fun TrendsScreen(viewModel: FitnessViewModel) {
 }
 
 @Composable
-private fun StreaksSection(streaks: StreakStats) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun StreaksSection(streaks: StreakStats, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
